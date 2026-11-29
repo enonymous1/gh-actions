@@ -1,0 +1,20 @@
+# Copy-paste caller for a Pages repo: .github/workflows/screenshots.yml
+#
+# Shoots the live site AFTER the Pages deploy succeeds (workflow_run), or
+# on demand (workflow_dispatch). Replace <repo> and the URL with yours.
+# Add more shots in `shots` as needed — the capture logic lives in
+# enonymous1/gh-actions, not here.
+
+name: Screenshots
+on:
+  workflow_run:
+    workflows: ["Deploy to GitHub Pages"]
+    types: [completed]
+  workflow_dispatch:
+jobs:
+  shoot:
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+    uses: enonymous1/gh-actions/.github/workflows/screenshot.yml@v1
+    with:
+      url: https://enonymous1.github.io/<repo>/
+      shots: '[{"name":"home","path":"/"}]'

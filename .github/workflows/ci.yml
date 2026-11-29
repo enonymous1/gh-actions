@@ -1,0 +1,70 @@
+# CI for gh-actions: unit + integration tests, then the composite action and
+# the reusable workflow each shoot https://example.com end to end.
+#
+# Action pins (verified 2026-11-29 against the actions' own repos):
+# - actions/checkout@v7 and actions/setup-node@v7 are the current majors
+#   documented in their READMEs (setup-node v7: no input/behavior change
+#   vs v6 except the dummy NODE_AUTH_TOKEN fallback removal).
+# - actions/upload-artifact@v7 is the current major (v4 is still supported, v1-v3 are deprecated).
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit + integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run tests
+        run: npm test
+
+  test-action:
+    name: Composite action shoots example.com
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Shoot example.com (desktop only, light only)
+        id: shoot
+        uses: ./screenshot
+        with:
+          url: https://example.com/
+          viewports: "desktop:1280x800"
+          themes: "light"
+          artifact_name: ci-action-screenshots
+      - name: Check the manifest
+        run: |
+          test -f screenshots/manifest.json
+          test -f screenshots/home-desktop-light.png
+          cat screenshots/manifest.json
+
+  test-reusable:
+    name: Reusable workflow shoots example.com
+    needs: test
+    uses: ./.github/workflows/screenshot.yml
+    with:
+      url: https://example.com/
+      viewports: "desktop:1280x800,mobile:390x844"
+      themes: "light,dark"
+      artifact_name: ci-reusable-screenshots

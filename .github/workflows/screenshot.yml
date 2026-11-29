@@ -1,0 +1,92 @@
+# Screenshot a Pages site (reusable workflow)
+#
+# One central place for the desktop + mobile, light + dark shoot every
+# Pages repo needs. Callers declare WHAT to shoot; the capture logic lives
+# in screenshot/action.yml in this repo and is never copied per repo.
+#
+# The composite action is referenced with the $/ self-repository syntax,
+# which GitHub resolves to this repository at the running commit — no
+# checkout step and no floating @v1 ref inside the workflow. (GitHub docs:
+# "We recommend referencing the action with the $/path/to/dir self
+# repository reference. This resolves to the same repository at the running
+# commit, so you do not need to check out the repository first.")
+#
+# Caller example (in the Pages repo, .github/workflows/screenshots.yml):
+#   jobs:
+#     shoot:
+#       uses: enonymous1/gh-actions/.github/workflows/screenshot.yml@v1
+#       with:
+#         url: https://enonymous1.github.io/<repo>/
+# Trigger it on workflow_run after the Pages deploy succeeds, or on
+# workflow_dispatch — never in the same job as the deploy (see README).
+
+name: Screenshot
+
+on:
+  workflow_call:
+    inputs:
+      url:
+        description: "Base URL to shoot"
+        required: true
+        type: string
+      shots:
+        description: "JSON array of shots (see screenshot/action.yml)"
+        required: false
+        type: string
+        default: '[{"name":"home","path":"/"}]'
+      viewports:
+        description: "Comma list name:WIDTHxHEIGHT"
+        required: false
+        type: string
+        default: "desktop:1280x800,mobile:390x844"
+      themes:
+        description: "Comma list: light,dark"
+        required: false
+        type: string
+        default: "light,dark"
+      wait_ms:
+        description: "Settle wait after network idle, in ms"
+        required: false
+        type: number
+        default: 2500
+      full_page:
+        description: "Capture the full scrollable page"
+        required: false
+        type: boolean
+        default: false
+      output_dir:
+        description: "Directory for the PNGs and manifest.json"
+        required: false
+        type: string
+        default: "screenshots"
+      artifact_name:
+        description: "Name of the uploaded artifact"
+        required: false
+        type: string
+        default: "screenshots"
+    outputs:
+      artifact-name:
+        description: "Name of the uploaded artifact"
+        value: ${{ jobs.shoot.outputs.artifact-name }}
+
+permissions:
+  contents: read
+
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    outputs:
+      artifact-name: ${{ steps.shoot.outputs.artifact-name }}
+    steps:
+      - name: Capture screenshots
+        id: shoot
+        uses: $/screenshot
+        with:
+          url: ${{ inputs.url }}
+          shots: ${{ inputs.shots }}
+          viewports: ${{ inputs.viewports }}
+          themes: ${{ inputs.themes }}
+          wait_ms: ${{ inputs.wait_ms }}
+          full_page: ${{ inputs.full_page }}
+          output_dir: ${{ inputs.output_dir }}
+          artifact_name: ${{ inputs.artifact_name }}

@@ -1,0 +1,90 @@
+name: "Screenshot a website (desktop + mobile, light + dark)"
+description: "Capture a website with Playwright at desktop and mobile viewports, in light and dark themes, and upload the PNGs as an artifact."
+inputs:
+  url:
+    description: "Base URL to shoot, e.g. https://enonymous1.github.io/vcard-workbench/"
+    required: true
+  shots:
+    description: "JSON array of shots: [{name, path?, url?, selector?, wait_ms?, actions?}]. actions: [{type: click|wait|wait_for, selector?, ms?}]"
+    required: false
+    default: '[{"name":"home","path":"/"}]'
+  viewports:
+    description: "Comma list name:WIDTHxHEIGHT, e.g. desktop:1280x800,mobile:390x844"
+    required: false
+    default: "desktop:1280x800,mobile:390x844"
+  themes:
+    description: "Comma list: light,dark"
+    required: false
+    default: "light,dark"
+  wait_ms:
+    description: "Settle wait after network idle, per shot (plus any per-shot wait_ms)"
+    required: false
+    default: "2500"
+  full_page:
+    description: "Capture the full scrollable page instead of the viewport"
+    required: false
+    default: "false"
+  output_dir:
+    description: "Directory for the PNGs and manifest.json, relative to the caller workspace"
+    required: false
+    default: "screenshots"
+  node_version:
+    description: "Node.js version for the capture run"
+    required: false
+    default: "24"
+  artifact_name:
+    description: "Name of the uploaded artifact"
+    required: false
+    default: "screenshots"
+  upload_artifact:
+    description: "Upload output_dir as an artifact (set false to keep files in the workspace only)"
+    required: false
+    default: "true"
+outputs:
+  artifact-name:
+    description: "Name of the uploaded artifact (empty when upload_artifact is false)"
+    value: ${{ steps.meta.outputs.artifact-name }}
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node_version }}
+        package-manager-cache: false
+    - name: Install capture dependencies
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci
+    - name: Install Chromium
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npx playwright install --with-deps chromium
+    - name: Capture screenshots
+      shell: bash
+      env:
+        SCREENSHOT_URL: ${{ inputs.url }}
+        SCREENSHOT_SHOTS: ${{ inputs.shots }}
+        SCREENSHOT_VIEWPORTS: ${{ inputs.viewports }}
+        SCREENSHOT_THEMES: ${{ inputs.themes }}
+        SCREENSHOT_WAIT_MS: ${{ inputs.wait_ms }}
+        SCREENSHOT_FULL_PAGE: ${{ inputs.full_page }}
+        SCREENSHOT_OUTPUT_DIR: ${{ inputs.output_dir }}
+      run: node "${{ github.action_path }}/screenshot/capture.mjs"
+    - name: Record artifact name
+      id: meta
+      shell: bash
+      run: |
+        if [ "${{ inputs.upload_artifact }}" = "true" ]; then
+          echo "artifact-name=${{ inputs.artifact_name }}" >> "$GITHUB_OUTPUT"
+        else
+          echo "artifact-name=" >> "$GITHUB_OUTPUT"
+        fi
+    - name: Upload screenshots
+      if: inputs.upload_artifact == 'true'
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.artifact_name }}
+        path: ${{ inputs.output_dir }}
+        if-no-files-found: error
+        retention-days: 30

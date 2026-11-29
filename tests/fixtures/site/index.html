@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixture site</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; padding: 2rem; background: #ffffff; color: #111111; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #1a1a1a; color: #f0f0f0; }
+  }
+  #demo-content { display: none; margin-top: 1rem; border: 1px solid currentColor; padding: 1rem; }
+  #demo-content.open { display: block; }
+</style>
+</head>
+<body>
+<h1>Fixture site</h1>
+<p>A tiny system-aware page for the screenshot integration test.</p>
+<button id="demo-btn" type="button">Show demo</button>
+<div id="demo-content">Demo content is visible.</div>
+<script>
+  document.getElementById("demo-btn").addEventListener("click", () => {
+    document.getElementById("demo-content").classList.add("open");
+  });
+</script>
+</body>
+</html>

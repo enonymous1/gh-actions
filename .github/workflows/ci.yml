@@ -72,6 +72,16 @@ jobs:
   test-pages:
     name: Pages workflow builds (no deploy)
     needs: test
+    # A reusable workflow's jobs can only use the permissions the CALLING
+    # job grants. pages-deploy.yml's nested deploy job requests pages:write
+    # + id-token:write, so this job must grant them — GitHub validates
+    # that at parse time, even with deploy:false (the deploy job is
+    # skipped at runtime, but its permissions are still checked).
+    # First CI run failed on exactly this (run 46338584615).
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     uses: ./.github/workflows/pages-deploy.yml
     with:
       runtime: static

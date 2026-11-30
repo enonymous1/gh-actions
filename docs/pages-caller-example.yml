@@ -17,6 +17,15 @@
 #   workflow_dispatch:
 # jobs:
 #   pages:
+#     # REQUIRED: a reusable workflow's jobs can only use the permissions
+#     # the CALLING job grants. The nested deploy job requests pages:write
+#     # + id-token:write, so the calling job must grant them — GitHub
+#     # validates that at parse time, even if deploy is false.
+#     # (First CI run failed on exactly this: run 46338584615.)
+#     permissions:
+#       contents: read
+#       pages: write
+#       id-token: write
 #     uses: enonymous1/gh-actions/.github/workflows/pages-deploy.yml@v1
 #     with:
 #       runtime: node
@@ -54,4 +63,11 @@
 #           retention-days: 7
 #   deploy:
 #     needs: build
+#     # REQUIRED: same permissions rule as Shape A — the nested deploy
+#     # job requests pages:write + id-token:write, so the calling job
+#     # must grant them.
+#     permissions:
+#       contents: read
+#       pages: write
+#       id-token: write
 #     uses: enonymous1/gh-actions/.github/workflows/pages-deploy-only.yml@v1

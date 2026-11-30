@@ -33,6 +33,14 @@
 # Caller example (in the Pages repo, .github/workflows/pages.yml):
 #   jobs:
 #     pages:
+#       # A reusable workflow's jobs can only use the permissions the
+#       # CALLING job grants. The nested deploy job requests pages:write
+#       # + id-token:write, so the calling job must grant them — GitHub
+#       # validates that at parse time, even if deploy is false.
+#       permissions:
+#         contents: read
+#         pages: write
+#         id-token: write
 #       uses: enonymous1/gh-actions/.github/workflows/pages-deploy.yml@v1
 #       with:
 #         runtime: node

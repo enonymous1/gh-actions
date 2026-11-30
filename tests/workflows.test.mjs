@@ -65,3 +65,15 @@ test("screenshot workflow still references the composite action by $/", async ()
   const yml = code(await load("screenshot.yml"));
   assert.match(yml, /uses: \$\/screenshot/);
 });
+
+test("ci: caller jobs grant what the called workflows request", async () => {
+  const ci = code(await load("ci.yml"));
+  // The test-pages job calls pages-deploy.yml, whose nested deploy job
+  // requests pages:write + id-token:write. The calling job must grant
+  // them or GitHub rejects the run at parse time (run 46338584615).
+  const at = ci.indexOf("  test-pages:");
+  assert.ok(at > 0, "test-pages job exists");
+  const job = ci.slice(at);
+  assert.ok(job.includes("pages: write"), "test-pages must grant pages: write");
+  assert.ok(job.includes("id-token: write"), "test-pages must grant id-token: write");
+});

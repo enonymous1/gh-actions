@@ -109,6 +109,15 @@ Two reusable workflows, both split build/deploy with the pinned versions (checko
 - **`pages-deploy.yml`** — build + deploy in one call. Inputs: `runtime` (`static` | `node` | `python` | `node-python`, default `static`), `node_version` (24), `python_version` (3.12), `install_command` (e.g. `npm ci`, multi-line allowed), `build_command` (e.g. `npm run build` or `python scripts/freeze.py`, multi-line allowed), `artifact_path` (e.g. `dist`, `site`, `freeze-site`, `_site`, `.`), `retention_days` (7), `deploy` (true; false = build + upload only, for CI checks and PR builds).
 - **`pages-deploy-only.yml`** — deploy only, for repos whose build job does checks a one-line `build_command` can't express. The caller builds and uploads the artifact, then calls this as its deploy job. One job, no checkout, single `deploy-pages` step.
 
+**Permissions rule (callers must do this):** a reusable workflow's jobs can only use the permissions the *calling* job grants. The nested deploy job requests `pages: write` + `id-token: write`, so every calling job must grant them:
+```yaml
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+```
+GitHub validates that at parse time, even with `deploy: false` — the first CI run failed on exactly this (run 46338584615: nested job requesting `pages: write, id-token: write`, only allowed `pages: none, id-token: none`).
+
 No tests in either workflow — tests live in each repo's `ci.yml`, as they do in all 44 live Pages workflows (only 3 have a test job in the Pages workflow itself). Copy-paste callers for both shapes are in `docs/pages-caller-example.yml`.
 
 There is deliberately no composite action for Pages: a composite action runs inside one job, and the split across two jobs is the fix.
@@ -155,8 +164,8 @@ node screenshot/capture.mjs --url https://enonymous1.github.io/vcard-workbench/ 
 ## Deployment (releasing a new version)
 
 1. Push to `main` — CI must be green (tests + both end-to-end shoots of example.com + the Pages build-only run).
-2. Tag the release: `git tag v0.2.0 && git push origin v0.2.0`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
-3. Callers pin `@v1` and get the new version; callers pinning `@v0.2.0` stay frozen.
+2. Tag the release: `git tag v0.2.1 && git push origin v0.2.1`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
+3. Callers pin `@v1` and get the new version; callers pinning `@v0.2.1` stay frozen.
 
 Follow-ups to a delivered commit always go in a new commit on top — never amend or rebase after the zip / push has been delivered.
 

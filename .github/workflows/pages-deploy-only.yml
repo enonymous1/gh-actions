@@ -20,6 +20,14 @@
 #             retention-days: 7
 #     deploy:
 #       needs: build
+#       # REQUIRED: a reusable workflow's jobs can only use the
+#       # permissions the CALLING job grants. The nested deploy job
+#       # requests pages:write + id-token:write, so the calling job
+#       # must grant them.
+#       permissions:
+#         contents: read
+#         pages: write
+#         id-token: write
 #       uses: enonymous1/gh-actions/.github/workflows/pages-deploy-only.yml@v1
 #
 # Note: a reusable workflow is called at job level (uses: at the job,

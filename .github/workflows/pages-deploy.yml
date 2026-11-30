@@ -1,0 +1,153 @@
+# Pages: build and deploy (reusable workflow)
+#
+# The split build/deploy shape every Pages repo needs, in one place:
+#   build job — checkout, set up the runtime, install, build,
+#     configure-pages, upload the Pages artifact
+#   deploy job — needs build, NO checkout, single deploy-pages step
+#
+# Why the split (standing rule, 2026-11-25): a single job that uploads
+# the Pages artifact and deploys it in the same job hits the
+# "Found 0 artifact(s)" transient — deploy-pages cannot see an artifact
+# uploaded moments earlier in the same job. A failed deploy job can then
+# just be re-run on its own, and a re-run never re-uploads, so the
+# duplicate-artifact trap ("Multiple artifacts named github-pages were
+# unexpectedly found") is gone too.
+#
+# Why a reusable workflow and not a composite action: the split IS the
+# fix, and a composite action runs inside one job — it cannot provide
+# two jobs. The deploy half on its own is pages-deploy-only.yml.
+#
+# Survey behind the inputs (2026-11-29, 44 live Pages workflows):
+#   artifact paths — dist (8), "." (10), site (6), freeze-site (5),
+#     _site (3), plus frozen / site-build / ./docs / dist/... (1 each)
+#   builds — npm run build (6), python scripts/freeze.py (3+ variants),
+#     pip install -e ".[web]" + voice-gen freeze, static (no build)
+#   runtimes — node 20 (10) / 22 (8) / 24 (5), python 3.12 (20)
+#   only 3 Pages workflows have a test job — tests live in ci.yml, so
+#   this workflow does build + deploy only, no tests.
+#   retention-days is set in 2 of 44 — the 1-day default is an expiry
+#   trap (voice-generator: re-running deploy more than a day after the
+#   upload finds the artifact gone, same 0-artifact error), so the
+#   default here is 7.
+#
+# Caller example (in the Pages repo, .github/workflows/pages.yml):
+#   jobs:
+#     pages:
+#       uses: enonymous1/gh-actions/.github/workflows/pages-deploy.yml@v1
+#       with:
+#         runtime: node
+#         install_command: npm ci
+#         build_command: npm run build
+#         artifact_path: dist
+# A full copy-paste caller is in docs/pages-caller-example.yml.
+#
+# Action pins (verified 2026-11-29 against the actions' own repos):
+# checkout@v7, setup-node@v7, setup-python@v7 (v7 drops the
+# setup-python `pip-install` input — install with a run step instead),
+# configure-pages@v6, upload-pages-artifact@v5, deploy-pages@v5.
+
+name: "Pages: build and deploy"
+
+on:
+  workflow_call:
+    inputs:
+      runtime:
+        description: "Runtime to set up: static | node | python | node-python"
+        required: false
+        type: string
+        default: "static"
+      node_version:
+        description: "Node.js version (runtime node or node-python)"
+        required: false
+        type: string
+        default: "24"
+      python_version:
+        description: "Python version (runtime python or node-python)"
+        required: false
+        type: string
+        default: "3.12"
+      install_command:
+        description: "Install step, e.g. 'npm ci' or 'pip install -e \".[web]\"'. Multi-line allowed. Empty = no install step."
+        required: false
+        type: string
+        default: ""
+      build_command:
+        description: "Build step, e.g. 'npm run build' or 'python scripts/freeze.py'. Multi-line allowed. Empty = no build step (static site)."
+        required: false
+        type: string
+        default: ""
+      artifact_path:
+        description: "Directory to upload as the Pages artifact, e.g. dist, site, freeze-site, _site, or '.'"
+        required: false
+        type: string
+        default: "."
+      retention_days:
+        description: "Artifact retention in days (7 = a deploy re-run a week later still finds it)"
+        required: false
+        type: number
+        default: 7
+      deploy:
+        description: "Deploy after building (false = build + upload only, for CI checks and PR builds)"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build & upload Pages artifact
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        if: inputs.runtime == 'node' || inputs.runtime == 'node-python'
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node_version }}
+          package-manager-cache: false
+      - name: Set up Python
+        if: inputs.runtime == 'python' || inputs.runtime == 'node-python'
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ inputs.python_version }}
+          cache: "pip"
+      - name: Install
+        if: inputs.install_command != ''
+        shell: bash
+        run: ${{ inputs.install_command }}
+      - name: Build
+        if: inputs.build_command != ''
+        shell: bash
+        run: ${{ inputs.build_command }}
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ inputs.artifact_path }}
+          retention-days: ${{ inputs.retention_days }}
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: inputs.deploy
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -3,8 +3,9 @@
 Central reusable GitHub Actions for `enonymous1` repos — one tool, one place, instead of recreating the same workflow in every Pages repo.
 
 First tool: automated screenshots of a Pages site at desktop + mobile viewports, in light + dark themes.
+Second tool (v0.2.0): split Pages build/deploy, so a new Pages repo can never ship the single-job bug again.
 
-## Description
+## Screenshot
 
 `gh-actions` ships two entry points for the same capture engine (Playwright + Chromium, in `screenshot/`):
 
@@ -101,11 +102,24 @@ jobs:
           url: https://enonymous1.github.io/<repo>/
 ```
 
+## Pages deploy
+
+Two reusable workflows, both split build/deploy with the pinned versions (checkout@v7, setup-node@v7, setup-python@v7, configure-pages@v6, upload-pages-artifact@v5, deploy-pages@v5). The split is the fix: a single job that uploads the Pages artifact and deploys it in the same job hits the "Found 0 artifact(s)" transient, and a failed deploy job can then just be re-run on its own. Artifact retention defaults to 7 days — the 1-day default is an expiry trap for a deploy re-run.
+
+- **`pages-deploy.yml`** — build + deploy in one call. Inputs: `runtime` (`static` | `node` | `python` | `node-python`, default `static`), `node_version` (24), `python_version` (3.12), `install_command` (e.g. `npm ci`, multi-line allowed), `build_command` (e.g. `npm run build` or `python scripts/freeze.py`, multi-line allowed), `artifact_path` (e.g. `dist`, `site`, `freeze-site`, `_site`, `.`), `retention_days` (7), `deploy` (true; false = build + upload only, for CI checks and PR builds).
+- **`pages-deploy-only.yml`** — deploy only, for repos whose build job does checks a one-line `build_command` can't express. The caller builds and uploads the artifact, then calls this as its deploy job. One job, no checkout, single `deploy-pages` step.
+
+No tests in either workflow — tests live in each repo's `ci.yml`, as they do in all 44 live Pages workflows (only 3 have a test job in the Pages workflow itself). Copy-paste callers for both shapes are in `docs/pages-caller-example.yml`.
+
+There is deliberately no composite action for Pages: a composite action runs inside one job, and the split across two jobs is the fix.
+
 ## Project structure
 
 ```
 .github/workflows/
   screenshot.yml   reusable workflow (job-level entry point)
+  pages-deploy.yml       reusable workflow: Pages build + deploy
+  pages-deploy-only.yml  reusable workflow: Pages deploy only
   ci.yml           unit + integration tests, action + workflow end-to-end
 screenshot/
   action.yml       composite action (step-level entry point)
@@ -114,9 +128,11 @@ screenshot/
 tests/
   parse.test.mjs   unit tests for parse.mjs
   capture.test.mjs integration: serves a fixture site, asserts real PNGs
+  workflows.test.mjs guards for the Pages workflows (split, pins, retention)
   fixtures/site/   tiny system-aware page (light/dark, demo button)
 docs/
-  caller-example.yml   copy-paste caller workflow for a Pages repo
+  caller-example.yml   copy-paste screenshot caller for a Pages repo
+  pages-caller-example.yml   copy-paste Pages callers (build+deploy, deploy-only)
 ```
 
 ## Local development
@@ -138,15 +154,16 @@ node screenshot/capture.mjs --url https://enonymous1.github.io/vcard-workbench/ 
 
 ## Deployment (releasing a new version)
 
-1. Push to `main` — CI must be green (tests + both end-to-end shoots of example.com).
-2. Tag the release: `git tag v0.1.0 && git push origin v0.1.0`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
-3. Callers pin `@v1` and get the new version; callers pinning `@v0.1.0` stay frozen.
+1. Push to `main` — CI must be green (tests + both end-to-end shoots of example.com + the Pages build-only run).
+2. Tag the release: `git tag v0.2.0 && git push origin v0.2.0`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
+3. Callers pin `@v1` and get the new version; callers pinning `@v0.2.0` stay frozen.
 
 Follow-ups to a delivered commit always go in a new commit on top — never amend or rebase after the zip / push has been delivered.
 
 ## Known limitations
 
-- v0.1.0 uploads an artifact only. It does not commit PNGs to a branch or post a PR comment with the desktop/mobile pair — those are the next modes (`commit`, `pr-comment`).
+- v0.2.0 adds Pages deploy (build+deploy and deploy-only reusable workflows). It has not deployed a real Pages site yet — the CI job runs it with `deploy: false` (build + upload only). The first caller that deploys for real is the verdict on the deploy job.
+- v0.1.0 screenshot uploads an artifact only. It does not commit PNGs to a branch or post a PR comment with the desktop/mobile pair — those are the next modes (`commit`, `pr-comment`).
 - Captures run sequentially (one context at a time). A 1-shot × 2-viewport × 2-theme run is 4 shots and takes well under a minute; parallelism is a later optimisation, not a v0.1 need.
 - `isMobile` is set only for a viewport named `mobile`. A viewport named anything else gets a desktop context, whatever its width.
 - `deviceScaleFactor` is 1 on every viewport, so a mobile PNG is 390px wide on disk. That is deliberate: the WhenWhere mobile shot came out much larger than the desktop one at scale factor 2.

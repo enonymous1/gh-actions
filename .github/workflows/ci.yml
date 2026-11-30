@@ -68,3 +68,12 @@ jobs:
       viewports: "desktop:1280x800,mobile:390x844"
       themes: "light,dark"
       artifact_name: ci-reusable-screenshots
+
+  test-pages:
+    name: Pages workflow builds (no deploy)
+    needs: test
+    uses: ./.github/workflows/pages-deploy.yml
+    with:
+      runtime: static
+      artifact_path: tests/fixtures/site
+      deploy: false

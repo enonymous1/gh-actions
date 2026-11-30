@@ -1,0 +1,54 @@
+# Pages: deploy only (reusable workflow)
+#
+# For callers that already build in their own workflow and upload the
+# Pages artifact themselves, and only want the deploy half centralised:
+# one job, NO checkout, a single deploy-pages step, with the
+# pages:write + id-token:write permissions and the github-pages
+# environment. Same step as the deploy job in pages-deploy.yml.
+#
+# The caller workflow uploads the artifact first, then calls this:
+#   jobs:
+#     build:
+#       runs-on: ubuntu-latest
+#       steps:
+#         - uses: actions/checkout@v7
+#         - run: npm run build
+#         - uses: actions/configure-pages@v6
+#         - uses: actions/upload-pages-artifact@v5
+#           with:
+#             path: dist
+#             retention-days: 7
+#     deploy:
+#       needs: build
+#       uses: enonymous1/gh-actions/.github/workflows/pages-deploy-only.yml@v1
+#
+# Note: a reusable workflow is called at job level (uses: at the job,
+# not a step), so the caller's build job and this deploy job stay
+# separate jobs — which is the whole point of the split.
+
+name: "Pages: deploy only"
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to GitHub Pages
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+async function load(name) {
+  return readFile(join(root, ".github", "workflows", name), "utf8");
+}
+
+// Workflow headers carry caller examples in comments (including
+// actions/checkout@v7) — strip comment lines before asserting on the
+// workflow's own steps, or the examples would trip the guards.
+function code(yml) {
+  return yml
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .join("\n");
+}
+
+// Guards for the Pages workflows: the split is the fix, so assert it
+// structurally — the deploy job must never gain a checkout step, the
+// versions must stay on the pinned majors, and the artifact must outlive
+// a deploy re-run a week later.
+
+test("pages-deploy: split jobs, pinned versions, retention", async () => {
+  const yml = code(await load("pages-deploy.yml"));
+  assert.match(yml, /actions\/checkout@v7/);
+  assert.match(yml, /actions\/setup-node@v7/);
+  assert.match(yml, /actions\/setup-python@v7/);
+  assert.match(yml, /actions\/configure-pages@v6/);
+  assert.match(yml, /actions\/upload-pages-artifact@v5/);
+  assert.match(yml, /actions\/deploy-pages@v5/);
+  assert.match(yml, /retention-days: \${{ inputs\.retention_days }}/);
+  assert.match(yml, /default: 7/);
+  assert.match(yml, /group: pages/);
+  assert.match(yml, /cancel-in-progress: false/);
+  // Deploy job is the last job and contains no checkout step. Match the
+  // job header exactly ("\n  deploy:\n") — the inputs block also has a
+  // `deploy:` key, at deeper indentation.
+  const deployAt = yml.indexOf("\n  deploy:\n");
+  assert.ok(deployAt > 0, "deploy job exists");
+  assert.ok(!yml.slice(deployAt).includes("actions/checkout"), "deploy job must not check out");
+  assert.ok(yml.slice(deployAt).includes("pages: write"), "deploy job needs pages: write");
+  assert.ok(yml.slice(deployAt).includes("id-token: write"), "deploy job needs id-token: write");
+  assert.ok(yml.slice(deployAt).includes("needs: build"), "deploy job needs build");
+  // No stale majors anywhere in the file.
+  assert.ok(!yml.includes("checkout@v4") && !yml.includes("checkout@v5") && !yml.includes("checkout@v6"));
+  assert.ok(!yml.includes("upload-pages-artifact@v3"));
+  assert.ok(!yml.includes("deploy-pages@v4"));
+});
+
+test("pages-deploy-only: one job, deploy step only, no checkout", async () => {
+  const yml = code(await load("pages-deploy-only.yml"));
+  assert.match(yml, /actions\/deploy-pages@v5/);
+  assert.ok(!yml.includes("actions/checkout"), "deploy-only must not check out");
+  assert.ok(!yml.includes("upload-pages-artifact"), "deploy-only must not upload");
+  assert.ok(yml.includes("pages: write") && yml.includes("id-token: write"));
+  assert.match(yml, /group: pages/);
+});
+
+test("screenshot workflow still references the composite action by $/", async () => {
+  const yml = code(await load("screenshot.yml"));
+  assert.match(yml, /uses: \$\/screenshot/);
+});

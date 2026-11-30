@@ -1,0 +1,57 @@
+# Copy-paste callers for a Pages repo.
+#
+# Pick ONE shape per repo. Both call the same pinned versions
+# (checkout@v7, setup-node@v7, setup-python@v7, configure-pages@v6,
+# upload-pages-artifact@v5, deploy-pages@v5) and the same split
+# build/deploy jobs — the repo only declares WHAT to build.
+
+# --- Shape A: build + deploy in one call (most repos) ---
+# File: .github/workflows/pages.yml in the Pages repo.
+# Replace runtime / install_command / build_command / artifact_path
+# with the repo's own values. Static sites omit install/build.
+#
+# name: Deploy to GitHub Pages
+# on:
+#   push:
+#     branches: [main]
+#   workflow_dispatch:
+# jobs:
+#   pages:
+#     uses: enonymous1/gh-actions/.github/workflows/pages-deploy.yml@v1
+#     with:
+#       runtime: node
+#       install_command: npm ci
+#       build_command: npm run build
+#       artifact_path: dist
+#
+# Node examples:
+#   runtime: node, install_command: npm ci, build_command: npm run build, artifact_path: dist
+# Python freeze examples:
+#   runtime: python, install_command: pip install -e ".[web]", build_command: python scripts/freeze.py, artifact_path: freeze-site
+# Static examples:
+#   runtime: static, artifact_path: .
+#
+# --- Shape B: repo builds, central workflow deploys only ---
+# For repos whose build job does checks the one-line build_command
+# can't express (e.g. voice-generator's freeze-freshness diff).
+# File: .github/workflows/pages.yml in the Pages repo.
+#
+# name: Deploy to GitHub Pages
+# on:
+#   push:
+#     branches: [main]
+#   workflow_dispatch:
+# jobs:
+#   build:
+#     runs-on: ubuntu-latest
+#     steps:
+#       - uses: actions/checkout@v7
+#       - run: npm run build
+#       - uses: actions/configure-pages@v6
+#       - uses: actions/upload-pages-artifact@v5
+#         with:
+#           path: dist
+#           retention-days: 7
+#   deploy:
+#     needs: build
+#     uses: enonymous1/gh-actions/.github/workflows/pages-deploy-only.yml@v1

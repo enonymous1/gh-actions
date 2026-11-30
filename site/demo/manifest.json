@@ -1,0 +1,46 @@
+{
+  "url": "http://127.0.0.1:8123/",
+  "generatedAt": "2026-11-30T10:55:14.076Z",
+  "shots": [
+    {
+      "name": "home",
+      "viewport": "desktop",
+      "theme": "light",
+      "file": "home-desktop-light.png",
+      "url": "http://127.0.0.1:8123/",
+      "width": 1280,
+      "height": 800,
+      "bytes": 15131
+    },
+    {
+      "name": "home",
+      "viewport": "desktop",
+      "theme": "dark",
+      "file": "home-desktop-dark.png",
+      "url": "http://127.0.0.1:8123/",
+      "width": 1280,
+      "height": 800,
+      "bytes": 16033
+    },
+    {
+      "name": "home",
+      "viewport": "mobile",
+      "theme": "light",
+      "file": "home-mobile-light.png",
+      "url": "http://127.0.0.1:8123/",
+      "width": 390,
+      "height": 844,
+      "bytes": 13076
+    },
+    {
+      "name": "home",
+      "viewport": "mobile",
+      "theme": "dark",
+      "file": "home-mobile-dark.png",
+      "url": "http://127.0.0.1:8123/",
+      "width": 390,
+      "height": 844,
+      "bytes": 13769
+    }
+  ]
+}

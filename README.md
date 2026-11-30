@@ -122,6 +122,10 @@ No tests in either workflow — tests live in each repo's `ci.yml`, as they do i
 
 There is deliberately no composite action for Pages: a composite action runs inside one job, and the split across two jobs is the fix.
 
+## Pages site
+
+`site/` is a one-page static site for the repo — what each workflow does, copy-paste callers, and a demo gallery of screenshots shot by the workflow itself. It deploys through its own `pages-deploy.yml` (`.github/workflows/pages.yml`, runtime `static`, artifact `site/`), so the site is proof the workflow works. Live at `https://enonymous1.github.io/gh-actions/` once Pages is set to GitHub Actions.
+
 ## Project structure
 
 ```
@@ -164,8 +168,8 @@ node screenshot/capture.mjs --url https://enonymous1.github.io/vcard-workbench/ 
 ## Deployment (releasing a new version)
 
 1. Push to `main` — CI must be green (tests + both end-to-end shoots of example.com + the Pages build-only run).
-2. Tag the release: `git tag v0.2.5 && git push origin v0.2.5`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
-3. Callers pin `@v1` and get the new version; callers pinning `@v0.2.5` stay frozen.
+2. Tag the release: `git tag v0.3.0 && git push origin v0.3.0`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
+3. Callers pin `@v1` and get the new version; callers pinning `@v0.3.0` stay frozen.
 
 Follow-ups to a delivered commit always go in a new commit on top — never amend or rebase after the zip / push has been delivered.
 

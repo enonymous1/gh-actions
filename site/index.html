@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gh-actions — reusable workflows for enonymous1 repos</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.55; background: #ffffff; color: #1a1a1a;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #121212; color: #e8e8e8; }
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  header { border-bottom: 1px solid #8884; padding-bottom: 1.5rem; margin-bottom: 2rem; }
+  h1 { font-size: 2rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.4rem; margin: 2.5rem 0 .75rem; }
+  h3 { font-size: 1.1rem; margin: 0 0 .5rem; }
+  p { margin: .5rem 0; }
+  a { color: #0b5fff; }
+  @media (prefers-color-scheme: dark) { a { color: #7aa7ff; } }
+  .tag { display: inline-block; font-size: .85rem; border: 1px solid #8888;
+    border-radius: 999px; padding: .1rem .6rem; margin-right: .4rem; }
+  .cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { border: 1px solid #8886; border-radius: 10px; padding: 1rem 1.25rem; }
+  .card p { margin: .4rem 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; margin: .5rem 0; }
+  th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #8884; vertical-align: top; }
+  th { white-space: nowrap; }
+  td code, p code, li code { font-size: .88em; }
+  pre {
+    position: relative; background: #f2f2f2; color: #1a1a1a;
+    border-radius: 8px; padding: .9rem 1rem; overflow-x: auto; font-size: .85rem;
+  }
+  @media (prefers-color-scheme: dark) { pre { background: #1e1e1e; color: #e8e8e8; } }
+  pre code { font-size: inherit; }
+  .copy {
+    position: absolute; top: .5rem; right: .5rem; font: inherit; font-size: .8rem;
+    padding: .2rem .6rem; border-radius: 6px; border: 1px solid #8888;
+    background: transparent; color: inherit; cursor: pointer;
+  }
+  .copy:hover { background: #8882; }
+  .gallery { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
+  figure { margin: 0; border: 1px solid #8886; border-radius: 10px; overflow: hidden; }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { padding: .5rem .75rem; font-size: .88rem; }
+  .note { border-left: 3px solid #0b5fff; padding: .25rem 0 .25rem .9rem; margin: 1rem 0; }
+  footer { margin-top: 3rem; border-top: 1px solid #8884; padding-top: 1rem; font-size: .88rem; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>gh-actions</h1>
+  <p>Central reusable GitHub Actions for <code>enonymous1</code> repos. Fix a workflow once, every repo gets it.</p>
+  <p>
+    <span class="tag">screenshot capture</span>
+    <span class="tag">Pages deploy</span>
+    <span class="tag">split build / deploy</span>
+  </p>
+  <p><a href="https://github.com/enonymous1/gh-actions">github.com/enonymous1/gh-actions</a></p>
+</header>
+
+<h2>What it does</h2>
+<p>Three reusable workflows live in this repo. A caller repo references exactly the one it needs — the others never run, and the caller holds only a ~15-line caller file.</p>
+
+<div class="cards">
+  <div class="card">
+    <h3>Screenshot</h3>
+    <p>Captures a live site with Playwright at desktop (1280&times;800) and mobile (390&times;844), in light and dark, and uploads the PNGs as an artifact with a <code>manifest.json</code>.</p>
+    <p>Fresh browser context per viewport &times; theme, so a saved light theme can never silently override dark.</p>
+  </div>
+  <div class="card">
+    <h3>Pages deploy</h3>
+    <p>Build + deploy for a Pages site, split across two jobs. The split is the fix: a single job that uploads the Pages artifact and deploys it in the same job hits the &ldquo;Found 0 artifact(s)&rdquo; transient.</p>
+  </div>
+  <div class="card">
+    <h3>Pages deploy only</h3>
+    <p>Deploy only, no checkout, one <code>deploy-pages</code> step — for repos whose build job does checks a one-line build command can&rsquo;t express.</p>
+  </div>
+</div>
+
+<h2>Screenshot — caller</h2>
+<pre><code id="snippet-screenshot">jobs:
+  shoot:
+    uses: enonymous1/gh-actions/.github/workflows/screenshot.yml@v1
+    with:
+      url: https://enonymous1.github.io/&lt;repo&gt;/
+      viewports: "desktop:1280x800,mobile:390x844"
+      themes: "light,dark"</code><button class="copy" data-target="snippet-screenshot" type="button">Copy</button></pre>
+<p>Inputs: <code>url</code>, <code>shots</code> (JSON: name, path, selector, wait, click/scroll/wait_for actions), <code>viewports</code>, <code>themes</code>, <code>wait_ms</code>, <code>full_page</code>, <code>output_dir</code>, <code>artifact_name</code>.</p>
+<p class="note">Artifact-only runs: set <code>output_dir: ${{ runner.temp }}/screenshots</code> so nothing is written into the checked-out workspace.</p>
+
+<h2>Pages deploy — caller</h2>
+<pre><code id="snippet-pages">jobs:
+  pages:
+    # Required: a reusable workflow's jobs can only use the
+    # permissions the calling job grants.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: enonymous1/gh-actions/.github/workflows/pages-deploy.yml@v1
+    with:
+      runtime: node
+      install_command: npm ci
+      build_command: npm run build
+      artifact_path: dist</code><button class="copy" data-target="snippet-pages" type="button">Copy</button></pre>
+<p>Inputs: <code>runtime</code> (<code>static</code> | <code>node</code> | <code>python</code> | <code>node-python</code>), <code>install_command</code> / <code>build_command</code> (multi-line), <code>artifact_path</code>, <code>retention_days</code> (7), <code>deploy</code> (<code>false</code> = build + upload only, for CI checks).</p>
+
+<h2>Pages deploy only — caller</h2>
+<pre><code id="snippet-pages-only">jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm run build
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+          retention-days: 7
+  deploy:
+    needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: enonymous1/gh-actions/.github/workflows/pages-deploy-only.yml@v1</code><button class="copy" data-target="snippet-pages-only" type="button">Copy</button></pre>
+
+<h2>Demo — shot by the workflow itself</h2>
+<p>A sample system-aware page, captured desktop + mobile, light + dark. The desktop light shot reads <code>matchDark: false</code>, the dark one <code>matchDark: true</code> — the theme mechanism, proven on every run.</p>
+<div class="gallery">
+  <figure>
+    <img src="demo/home-desktop-light.png" alt="Sample page, desktop, light theme" width="1280" height="800">
+    <figcaption>Desktop &middot; light &middot; 1280&times;800</figcaption>
+  </figure>
+  <figure>
+    <img src="demo/home-desktop-dark.png" alt="Sample page, desktop, dark theme" width="1280" height="800">
+    <figcaption>Desktop &middot; dark &middot; 1280&times;800</figcaption>
+  </figure>
+  <figure>
+    <img src="demo/home-mobile-light.png" alt="Sample page, mobile, light theme" width="390" height="844">
+    <figcaption>Mobile &middot; light &middot; 390&times;844</figcaption>
+  </figure>
+  <figure>
+    <img src="demo/home-mobile-dark.png" alt="Sample page, mobile, dark theme" width="390" height="844">
+    <figcaption>Mobile &middot; dark &middot; 390&times;844</figcaption>
+  </figure>
+</div>
+
+<h2>This site</h2>
+<p>Deployed by its own <code>pages-deploy.yml</code> workflow (runtime <code>static</code>, artifact <code>site/</code>) — the site is proof the workflow works. Repo settings: public, Actions allow all, Pages source set to GitHub Actions.</p>
+
+<footer>
+  <p>gh-actions v0.3.0 &middot; <a href="https://github.com/enonymous1/gh-actions">Source on GitHub</a></p>
+</footer>
+</main>
+<script>
+  document.querySelectorAll(".copy").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const el = document.getElementById(btn.dataset.target);
+      const text = el ? el.textContent : "";
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      const label = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(() => { btn.textContent = label; }, 1500);
+    });
+  });
+</script>
+</body>
+</html>

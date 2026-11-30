@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -88,4 +88,30 @@ test("composite action: capture path is relative to github.action_path", async (
     !action.includes("action_path }}/screenshot/capture.mjs"),
     "must not repeat the screenshot/ directory under github.action_path",
   );
+});
+
+test("site: pages.yml deploys the site through pages-deploy", async () => {
+  const yml = code(await load("pages.yml"));
+  assert.match(yml, /uses: \.\/\.github\/workflows\/pages-deploy\.yml/);
+  assert.match(yml, /runtime: static/);
+  assert.match(yml, /artifact_path: site/);
+  // Same permissions rule as every other pages-deploy caller.
+  assert.ok(yml.includes("pages: write"), "pages.yml must grant pages: write");
+  assert.ok(yml.includes("id-token: write"), "pages.yml must grant id-token: write");
+});
+
+test("site: demo gallery images exist and are referenced", async () => {
+  const html = await readFile(join(root, "site", "index.html"), "utf8");
+  const files = [
+    "home-desktop-light.png",
+    "home-desktop-dark.png",
+    "home-mobile-light.png",
+    "home-mobile-dark.png",
+  ];
+  for (const file of files) {
+    assert.ok(html.includes(`demo/${file}`), `index.html references demo/${file}`);
+    await stat(join(root, "site", "demo", file));
+  }
+  const manifest = JSON.parse(await readFile(join(root, "site", "demo", "manifest.json"), "utf8"));
+  assert.equal(manifest.shots.length, 4, "demo manifest has all four shots");
 });

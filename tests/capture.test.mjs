@@ -181,6 +181,34 @@ test("capture: a page that stays 404 fails the run, no PNG committed", async () 
   }
 });
 
+test("capture: scroll action + element selector", async () => {
+  // #demo-content starts hidden (display: none), so the shot clicks
+  // it open first, then scrolls it into view before capturing.
+  const server = await serveFixture();
+  const out = await mkdtemp(join(tmpdir(), "gh-actions-shots-"));
+  try {
+    const port = server.address().port;
+    await execFileAsync("node", [
+      join(root, "screenshot", "capture.mjs"),
+      "--url", `http://127.0.0.1:${port}`,
+      "--shots",
+      '[{"name":"demo","path":"/","selector":"#demo-content",'
+        + '"actions":[{"type":"click","selector":"#demo-btn"},'
+        + '{"type":"scroll","selector":"#demo-content"},{"type":"wait","ms":200}]}]',
+      "--viewports", "desktop:1280x800",
+      "--themes", "light",
+      "--wait-ms", "200",
+      "--output-dir", out,
+    ], { timeout: 120000 });
+    const info = await stat(join(out, "demo-desktop-light.png"));
+    assert.ok(info.size > 1000, "scrolled element screenshot should be non-trivial");
+    const manifest = JSON.parse(await readFile(join(out, "manifest.json"), "utf8"));
+    assert.equal(manifest.shots.length, 1);
+  } finally {
+    server.close();
+  }
+});
+
 test("capture: click action + element selector", async () => {
   const server = await serveFixture();
   const out = await mkdtemp(join(tmpdir(), "gh-actions-shots-"));

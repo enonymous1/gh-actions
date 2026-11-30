@@ -66,6 +66,10 @@ function parseActions(actions, shotName) {
       if (typeof a.selector !== "string" || !a.selector) fail(`shot '${shotName}': click action needs a selector`);
       return { type: "click", selector: a.selector };
     }
+    if (a.type === "scroll") {
+      if (typeof a.selector !== "string" || !a.selector) fail(`shot '${shotName}': scroll action needs a selector`);
+      return { type: "scroll", selector: a.selector };
+    }
     if (a.type === "wait") {
       const ms = Number(a.ms);
       if (!Number.isFinite(ms) || ms < 0 || ms > 60000) fail(`shot '${shotName}': wait action needs ms 0-60000`);
@@ -75,7 +79,7 @@ function parseActions(actions, shotName) {
       if (typeof a.selector !== "string" || !a.selector) fail(`shot '${shotName}': wait_for action needs a selector`);
       return { type: "wait_for", selector: a.selector };
     }
-    fail(`shot '${shotName}': unknown action type '${a.type}' (allowed: click, wait, wait_for)`);
+    fail(`shot '${shotName}': unknown action type '${a.type}' (allowed: click, scroll, wait, wait_for)`);
     return null;
   });
 }

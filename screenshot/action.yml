@@ -5,7 +5,7 @@ inputs:
     description: "Base URL to shoot, e.g. https://enonymous1.github.io/vcard-workbench/"
     required: true
   shots:
-    description: "JSON array of shots: [{name, path?, url?, selector?, wait_ms?, actions?}]. actions: [{type: click|wait|wait_for, selector?, ms?}]"
+    description: "JSON array of shots: [{name, path?, url?, selector?, wait_ms?, actions?}]. actions: [{type: click|scroll|wait|wait_for, selector?, ms?}]"
     required: false
     default: '[{"name":"home","path":"/"}]'
   viewports:

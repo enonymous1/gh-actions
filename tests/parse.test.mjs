@@ -43,6 +43,18 @@ test("parseShots: defaults, click action, selector", () => {
   assert.equal(shots[0].actions.length, 0);
   assert.equal(shots[1].selector, "#demo");
   assert.deepEqual(shots[1].actions[0], { type: "click", selector: "#demo-btn" });
+  const scrolled = parseShots(
+    '[{"name":"a","path":"/","selector":"#sec",'
+      + '"actions":[{"type":"scroll","selector":"#sec"},{"type":"wait","ms":2000}]}]',
+  );
+  assert.deepEqual(scrolled[0].actions, [
+    { type: "scroll", selector: "#sec" },
+    { type: "wait", ms: 2000 },
+  ]);
+  assert.throws(
+    () => parseShots('[{"name":"a","path":"/","actions":[{"type":"scroll"}]}]'),
+    /scroll action needs a selector/,
+  );
 });
 
 test("parseShots: rejects bad names, paths, actions", () => {

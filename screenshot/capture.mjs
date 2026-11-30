@@ -83,6 +83,12 @@ function probeExpression() {
 async function runActions(page, actions) {  for (const a of actions) {
     if (a.type === "click") {
       await page.click(a.selector, { timeout: 10000 });
+    } else if (a.type === "scroll") {
+      // Bring the element into view so lazy content below the fold
+      // starts loading before the shot — pair with a wait action so
+      // it has time to arrive. An element screenshot alone scrolls
+      // too late: the shot fires before the images load.
+      await page.locator(a.selector).scrollIntoViewIfNeeded({ timeout: 10000 });
     } else if (a.type === "wait") {
       await page.waitForTimeout(a.ms);
     } else if (a.type === "wait_for") {

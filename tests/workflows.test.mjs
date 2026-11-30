@@ -77,3 +77,15 @@ test("ci: caller jobs grant what the called workflows request", async () => {
   assert.ok(job.includes("pages: write"), "test-pages must grant pages: write");
   assert.ok(job.includes("id-token: write"), "test-pages must grant id-token: write");
 });
+
+test("composite action: capture path is relative to github.action_path", async () => {
+  const action = await readFile(join(root, "screenshot", "action.yml"), "utf8");
+  // github.action_path already points at the action's own directory
+  // (.../screenshot), so a /screenshot/ segment doubles it and the run
+  // fails MODULE_NOT_FOUND (first $/ run after the v0.2.1 push).
+  assert.match(action, /github\.action_path \}\}\/capture\.mjs/);
+  assert.ok(
+    !action.includes("action_path }}/screenshot/capture.mjs"),
+    "must not repeat the screenshot/ directory under github.action_path",
+  );
+});

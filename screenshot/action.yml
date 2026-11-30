@@ -70,7 +70,7 @@ runs:
         SCREENSHOT_WAIT_MS: ${{ inputs.wait_ms }}
         SCREENSHOT_FULL_PAGE: ${{ inputs.full_page }}
         SCREENSHOT_OUTPUT_DIR: ${{ inputs.output_dir }}
-      run: node "${{ github.action_path }}/screenshot/capture.mjs"
+      run: node "${{ github.action_path }}/capture.mjs"
     - name: Record artifact name
       id: meta
       shell: bash

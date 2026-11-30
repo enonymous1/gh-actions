@@ -164,8 +164,8 @@ node screenshot/capture.mjs --url https://enonymous1.github.io/vcard-workbench/ 
 ## Deployment (releasing a new version)
 
 1. Push to `main` — CI must be green (tests + both end-to-end shoots of example.com + the Pages build-only run).
-2. Tag the release: `git tag v0.2.1 && git push origin v0.2.1`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
-3. Callers pin `@v1` and get the new version; callers pinning `@v0.2.1` stay frozen.
+2. Tag the release: `git tag v0.2.2 && git push origin v0.2.2`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
+3. Callers pin `@v1` and get the new version; callers pinning `@v0.2.2` stay frozen.
 
 Follow-ups to a delivered commit always go in a new commit on top — never amend or rebase after the zip / push has been delivered.
 

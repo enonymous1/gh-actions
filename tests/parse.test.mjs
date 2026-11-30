@@ -62,9 +62,20 @@ test("parseShots: rejects bad names, paths, actions", () => {
 
 test("shotFilename and resolveTargetUrl", () => {
   assert.equal(shotFilename("home", "mobile", "dark"), "home-mobile-dark.png");
+  // A shot path joins onto the base's path — it must NOT resolve
+  // against the origin root (that drops a project Pages site's
+  // /<repo>/ prefix and shoots the bare user-site root instead).
   assert.equal(
     resolveTargetUrl("https://example.com/base/", { path: "/about" }),
-    "https://example.com/about",
+    "https://example.com/base/about",
+  );
+  assert.equal(
+    resolveTargetUrl("https://enonymous1.github.io/whenwhere-drone-light-shows/", { path: "/" }),
+    "https://enonymous1.github.io/whenwhere-drone-light-shows/",
+  );
+  assert.equal(
+    resolveTargetUrl("https://enonymous1.github.io/whenwhere-drone-light-shows", { path: "/" }),
+    "https://enonymous1.github.io/whenwhere-drone-light-shows/",
   );
   assert.equal(
     resolveTargetUrl("https://example.com/", { url: "https://other.example/x" }),

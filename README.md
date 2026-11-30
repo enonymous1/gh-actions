@@ -164,8 +164,8 @@ node screenshot/capture.mjs --url https://enonymous1.github.io/vcard-workbench/ 
 ## Deployment (releasing a new version)
 
 1. Push to `main` — CI must be green (tests + both end-to-end shoots of example.com + the Pages build-only run).
-2. Tag the release: `git tag v0.2.3 && git push origin v0.2.3`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
-3. Callers pin `@v1` and get the new version; callers pinning `@v0.2.3` stay frozen.
+2. Tag the release: `git tag v0.2.4 && git push origin v0.2.4`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
+3. Callers pin `@v1` and get the new version; callers pinning `@v0.2.4` stay frozen.
 
 Follow-ups to a delivered commit always go in a new commit on top — never amend or rebase after the zip / push has been delivered.
 
@@ -173,6 +173,7 @@ Follow-ups to a delivered commit always go in a new commit on top — never amen
 
 - v0.2.0 adds Pages deploy (build+deploy and deploy-only reusable workflows). Proven on real sites since: the coming-soon caller deploys whenwhere.biz and the drone-light-shows caller deploys its Pages site, both through the reusable workflow.
 - v0.2.3: the screenshot capture retries a failed load (up to 4 tries, 30s apart) and fails the shot on a non-200 response, so a fresh deploy that 404s briefly while it propagates can never be committed as the screenshots. A caller that wants to re-shoot a set the gate calls current dispatches its workflow with the `force` input.
+- v0.2.4: a shot path now joins onto the base URL's own path. `new URL("/x", base)` resolves against the origin root and drops a project Pages site's `/<repo>/` prefix — every project-site shot was aimed at the bare user-site root (which 404s). The coming-soon caller was never affected: its base is the domain root. The v0.2.3 retry is what turned this from a silent wrong commit into a loud failure.
 - v0.1.0 screenshot uploads an artifact only. It does not commit PNGs to a branch or post a PR comment with the desktop/mobile pair — those are the next modes (`commit`, `pr-comment`).
 - Captures run sequentially (one context at a time). A 1-shot × 2-viewport × 2-theme run is 4 shots and takes well under a minute; parallelism is a later optimisation, not a v0.1 need.
 - `isMobile` is set only for a viewport named `mobile`. A viewport named anything else gets a desktop context, whatever its width.

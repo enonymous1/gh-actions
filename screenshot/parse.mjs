@@ -136,7 +136,14 @@ export function resolveTargetUrl(baseUrl, shot) {
   if (base.protocol !== "http:" && base.protocol !== "https:") {
     fail(`base url '${baseUrl}' must be http(s)`);
   }
-  return new URL(shot.path, base).toString();
+  // A shot path is relative to the site the base points at, NOT to
+  // the origin root: new URL("/x", base) resolves against the origin
+  // and drops the base's own path, so a project Pages site (which
+  // lives under /<repo>/) would be shot at the bare user-site root —
+  // which 404s. Join the path onto the base's path instead.
+  const basePath = base.pathname.endsWith("/") ? base.pathname : `${base.pathname}/`;
+  const shotPath = shot.path.replace(/^\//, "");
+  return new URL(basePath + shotPath, base).toString();
 }
 
 export function parseWaitMs(input, fallback) {

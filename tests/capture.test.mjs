@@ -99,6 +99,30 @@ test("capture: desktop + mobile x light + dark, real PNG sizes", async () => {
   }
 });
 
+test("capture: base url keeps its path (project Pages site under /<repo>/)", async () => {
+  // The fixture server answers 200 for any path, so a base with a
+  // sub-path proves the shot targets the site, not the origin root.
+  const server = await serveFixture();
+  const out = await mkdtemp(join(tmpdir(), "gh-actions-shots-"));
+  try {
+    const port = server.address().port;
+    await execFileAsync("node", [
+      join(root, "screenshot", "capture.mjs"),
+      "--url", `http://127.0.0.1:${port}/some-repo/`,
+      "--shots", '[{"name":"home","path":"/"}]',
+      "--viewports", "desktop:1280x800",
+      "--themes", "light",
+      "--wait-ms", "200",
+      "--output-dir", out,
+    ], { timeout: 120000 });
+    const manifest = JSON.parse(await readFile(join(out, "manifest.json"), "utf8"));
+    assert.equal(manifest.shots.length, 1);
+    assert.equal(manifest.shots[0].url, `http://127.0.0.1:${port}/some-repo/`);
+  } finally {
+    server.close();
+  }
+});
+
 test("capture: retries a 404, then succeeds once the page answers", async () => {
   // A fresh Pages deploy can 404 briefly while it propagates; the
   // capture must ride that out, not screenshot the error page.

@@ -146,6 +146,20 @@ export function parseWaitMs(input, fallback) {
   return ms;
 }
 
+export function parseRetryAttempts(input, fallback) {
+  if (input === undefined || input === "") return fallback;
+  const n = Number(input);
+  if (!Number.isInteger(n) || n < 1 || n > 10) fail(`retry-attempts must be 1-10, got '${input}'`);
+  return n;
+}
+
+export function parseRetryDelayMs(input, fallback) {
+  if (input === undefined || input === "") return fallback;
+  const ms = Number(input);
+  if (!Number.isFinite(ms) || ms < 0 || ms > 120000) fail(`retry-delay-ms must be 0-120000, got '${input}'`);
+  return ms;
+}
+
 export function parseFullPage(input) {
   if (input === undefined || input === "") return false;
   return String(input).toLowerCase() === "true";

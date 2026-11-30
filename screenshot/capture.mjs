@@ -28,6 +28,8 @@ import {
   DEFAULT_THEMES,
   DEFAULT_VIEWPORTS,
   parseFullPage,
+  parseRetryAttempts,
+  parseRetryDelayMs,
   parseShots,
   parseThemes,
   parseViewports,
@@ -38,6 +40,33 @@ import {
 
 const MOBILE_UA =
   "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+
+const DEFAULT_RETRY_ATTEMPTS = 4;
+const DEFAULT_RETRY_DELAY_MS = 30000;
+
+// A fresh deploy can take a minute or two to reach every Pages edge:
+// the first load may answer 404 (or time out) while the deployment is
+// still propagating. Retry the navigation before calling the shot a
+// failure, so a propagation race never commits an error page as the
+// screenshots. A genuinely missing page still fails, just after the
+// retries run out (up to ~90s per shot at the defaults).
+async function gotoWithRetry(page, target, timeoutMs, label, attempts, delayMs) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const response = await page.goto(target, { waitUntil: "networkidle", timeout: timeoutMs });
+      if (response && response.ok()) return response;
+      lastError = new Error(`HTTP ${response ? response.status() : "no response"} for ${target}`);
+    } catch (e) {
+      lastError = e;
+    }
+    if (attempt < attempts) {
+      console.log(`${label}: attempt ${attempt} failed (${lastError.message}) — retrying in ${delayMs / 1000}s`);
+      await page.waitForTimeout(delayMs);
+    }
+  }
+  throw new Error(`${label}: ${lastError.message} (after ${attempts} attempts)`);
+}
 
 function argValue(argv, name, envName, fallback) {
   const i = argv.indexOf(name);
@@ -51,8 +80,7 @@ function probeExpression() {
     + "bodyBg: getComputedStyle(document.body).backgroundColor })";
 }
 
-async function runActions(page, actions) {
-  for (const a of actions) {
+async function runActions(page, actions) {  for (const a of actions) {
     if (a.type === "click") {
       await page.click(a.selector, { timeout: 10000 });
     } else if (a.type === "wait") {
@@ -73,6 +101,8 @@ async function main() {
   const waitMs = parseWaitMs(argValue(argv, "--wait-ms", "SCREENSHOT_WAIT_MS", undefined), 2500);
   const fullPage = parseFullPage(argValue(argv, "--full-page", "SCREENSHOT_FULL_PAGE", undefined));
   const timeoutMs = parseWaitMs(argValue(argv, "--timeout-ms", "SCREENSHOT_TIMEOUT_MS", undefined), 30000);
+  const retryAttempts = parseRetryAttempts(argValue(argv, "--retry-attempts", "SCREENSHOT_RETRY_ATTEMPTS", undefined), DEFAULT_RETRY_ATTEMPTS);
+  const retryDelayMs = parseRetryDelayMs(argValue(argv, "--retry-delay-ms", "SCREENSHOT_RETRY_DELAY_MS", undefined), DEFAULT_RETRY_DELAY_MS);
   const outputDir = argValue(argv, "--output-dir", "SCREENSHOT_OUTPUT_DIR", "screenshots");
   mkdirSync(outputDir, { recursive: true });
 
@@ -96,7 +126,7 @@ async function main() {
               ...(viewport.isMobile ? { userAgent: MOBILE_UA } : {}),
             });
             const page = await context.newPage();
-            await page.goto(target, { waitUntil: "networkidle", timeout: timeoutMs });
+            await gotoWithRetry(page, target, timeoutMs, file, retryAttempts, retryDelayMs);
             await page.waitForTimeout(waitMs + (shot.wait_ms ?? 0));
             await runActions(page, shot.actions);
             const probe = await page.evaluate(probeExpression());

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   parseFullPage,
+  parseRetryAttempts,
+  parseRetryDelayMs,
   parseShots,
   parseThemes,
   parseViewports,
@@ -78,4 +80,17 @@ test("parseWaitMs and parseFullPage", () => {
   assert.equal(parseFullPage("true"), true);
   assert.equal(parseFullPage("false"), false);
   assert.equal(parseFullPage(undefined), false);
+});
+
+test("parseRetryAttempts and parseRetryDelayMs", () => {
+  assert.equal(parseRetryAttempts(undefined, 4), 4);
+  assert.equal(parseRetryAttempts("1", 4), 1);
+  assert.equal(parseRetryAttempts("10", 4), 10);
+  assert.throws(() => parseRetryAttempts("0", 4), /retry-attempts/);
+  assert.throws(() => parseRetryAttempts("11", 4), /retry-attempts/);
+  assert.throws(() => parseRetryAttempts("2.5", 4), /retry-attempts/);
+  assert.equal(parseRetryDelayMs(undefined, 30000), 30000);
+  assert.equal(parseRetryDelayMs("0", 30000), 0);
+  assert.throws(() => parseRetryDelayMs("-1", 30000), /retry-delay-ms/);
+  assert.throws(() => parseRetryDelayMs("120001", 30000), /retry-delay-ms/);
 });

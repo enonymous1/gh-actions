@@ -33,6 +33,34 @@ async function serveFixture() {
   return server;
 }
 
+// Answers 404 for the first `failFirst` loads of "/", then 200.
+// Any other path (e.g. /favicon.ico) 404s without consuming the budget.
+async function serveFlaky(failFirst) {
+  let pageRequests = 0;
+  const server = createServer((req, res) => {
+    if (req.url !== "/") {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    pageRequests += 1;
+    if (pageRequests <= failFirst) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    const stream = createReadStream(join(fixtureDir, "index.html"));
+    stream.on("error", () => {
+      res.writeHead(404);
+      res.end();
+    });
+    res.writeHead(200, { "Content-Type": "text/html" });
+    stream.pipe(res);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return server;
+}
+
 test("capture: desktop + mobile x light + dark, real PNG sizes", async () => {
   const server = await serveFixture();
   const out = await mkdtemp(join(tmpdir(), "gh-actions-shots-"));
@@ -66,6 +94,64 @@ test("capture: desktop + mobile x light + dark, real PNG sizes", async () => {
     const manifest = JSON.parse(await readFile(join(out, "manifest.json"), "utf8"));
     assert.equal(manifest.shots.length, 4);
     assert.equal(manifest.shots[0].url, `http://127.0.0.1:${port}/`);
+  } finally {
+    server.close();
+  }
+});
+
+test("capture: retries a 404, then succeeds once the page answers", async () => {
+  // A fresh Pages deploy can 404 briefly while it propagates; the
+  // capture must ride that out, not screenshot the error page.
+  const server = await serveFlaky(2);
+  const out = await mkdtemp(join(tmpdir(), "gh-actions-shots-"));
+  try {
+    const port = server.address().port;
+    await execFileAsync("node", [
+      join(root, "screenshot", "capture.mjs"),
+      "--url", `http://127.0.0.1:${port}`,
+      "--shots", '[{"name":"home","path":"/"}]',
+      "--viewports", "desktop:1280x800",
+      "--themes", "light",
+      "--wait-ms", "200",
+      "--retry-attempts", "4",
+      "--retry-delay-ms", "100",
+      "--output-dir", out,
+    ], { timeout: 120000 });
+    const info = await stat(join(out, "home-desktop-light.png"));
+    assert.ok(info.size > 1000, "retried shot should be a real page render");
+    const manifest = JSON.parse(await readFile(join(out, "manifest.json"), "utf8"));
+    assert.equal(manifest.shots.length, 1);
+  } finally {
+    server.close();
+  }
+});
+
+test("capture: a page that stays 404 fails the run, no PNG committed", async () => {
+  const server = await serveFlaky(Number.POSITIVE_INFINITY);
+  const out = await mkdtemp(join(tmpdir(), "gh-actions-shots-"));
+  try {
+    const port = server.address().port;
+    await assert.rejects(
+      execFileAsync("node", [
+        join(root, "screenshot", "capture.mjs"),
+        "--url", `http://127.0.0.1:${port}`,
+        "--shots", '[{"name":"home","path":"/"}]',
+        "--viewports", "desktop:1280x800",
+        "--themes", "light",
+        "--wait-ms", "200",
+        "--retry-attempts", "2",
+        "--retry-delay-ms", "100",
+        "--output-dir", out,
+      ], { timeout: 120000 }),
+      (e) => {
+        assert.equal(e.code, 1);
+        return true;
+      },
+    );
+    const files = (await readdir(out)).sort();
+    assert.deepEqual(files, ["manifest.json"]);
+    const manifest = JSON.parse(await readFile(join(out, "manifest.json"), "utf8"));
+    assert.equal(manifest.shots.length, 0);
   } finally {
     server.close();
   }

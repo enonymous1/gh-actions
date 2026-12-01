@@ -115,3 +115,27 @@ test("site: demo gallery images exist and are referenced", async () => {
   const manifest = JSON.parse(await readFile(join(root, "site", "demo", "manifest.json"), "utf8"));
   assert.equal(manifest.shots.length, 4, "demo manifest has all four shots");
 });
+
+test("sheets-sync: workflow_call only, $/ action, commit-if-changed, contents: write", async () => {
+  const yml = code(await load("sheets-sync.yml"));
+  // workflow_call only — a push trigger would make the sync re-run on
+  // its own commit. The caller workflow carries schedule/dispatch.
+  assert.match(yml, /on:\n  workflow_call:/);
+  assert.ok(!yml.includes("push:"), "sheets-sync must never trigger on push");
+  assert.ok(!yml.includes("schedule:"), "schedule lives in the caller, not here");
+  assert.match(yml, /uses: \$\/sheets-sync/);
+  assert.match(yml, /uses: actions\/checkout@v7/);
+  assert.match(yml, /git diff --quiet/);
+  assert.match(yml, /git push/);
+  const syncAt = yml.indexOf("\n  sync:\n");
+  assert.ok(syncAt > 0, "sync job exists");
+  assert.ok(yml.slice(syncAt).includes("contents: write"), "sync job needs contents: write");
+  assert.match(yml, /group: sheets-sync/);
+  assert.match(yml, /cancel-in-progress: false/);
+});
+
+test("sheets-sync: composite action runs sync.mjs from github.action_path", async () => {
+  const action = await readFile(join(root, "sheets-sync", "action.yml"), "utf8");
+  assert.match(action, /github\.action_path \}\}\/sync\.mjs/);
+  assert.ok(!action.includes("action_path }}/sheets-sync/sync.mjs"), "must not repeat the directory");
+});

@@ -1,0 +1,103 @@
+# Sync a Google Sheet to content.json (reusable workflow)
+#
+# The build-time half of the Sheets-backed content setup: the site reads
+# the published Sheet CSV live at runtime and falls back to content.json
+# beside the page — this workflow keeps that fallback fresh, so a Sheet
+# edit reaches the site even when the live fetch fails. Non-technical
+# editors just edit the Sheet; the sync commits the JSON for them.
+#
+# The reusable workflow is only the wrapper — the work lives in the
+# composite action sheets-sync/action.yml, referenced with the $/ self
+# repository syntax (resolves to this repo at the running commit, no
+# checkout step). Callers use the composite directly when they need the
+# sync inside their own job instead.
+#
+# No-loop rule: this workflow is workflow_call only, and the caller
+# workflow must trigger on schedule and/or workflow_dispatch — NEVER on
+# push. The sync commits content.json, and a push-triggered caller would
+# re-run itself on its own commit. The commit DOES trigger the caller's
+# Pages deploy, which is the point: the fresh content goes live.
+#
+# Permissions rule (same as pages-deploy): a reusable workflow's jobs
+# can only use the permissions the CALLING job grants. The sync job
+# commits and pushes, so it requests contents: write — the calling job
+# must grant it, or GitHub rejects the run at parse time (the first
+# Pages CI run failed on exactly this shape of error, run 46338584615).
+#
+# Caller example (in the content repo, .github/workflows/sheets-sync.yml):
+#   name: Sync Sheet to content.json
+#   on:
+#     schedule:
+#       - cron: "0 * * * *"   # hourly; adjust to how often the Sheet changes
+#     workflow_dispatch:
+#   jobs:
+#     sync:
+#       permissions:
+#         contents: write
+#       uses: enonymous1/gh-actions/.github/workflows/sheets-sync.yml@v1
+#       with:
+#         sheet_csv_url: https://docs.google.com/spreadsheets/d/e/.../pub?gid=0&single=true&output=csv
+#         output_path: content.json
+#
+# A full copy-paste caller is in docs/sheets-sync-caller-example.yml.
+
+name: "Sheets: sync to content.json"
+
+on:
+  workflow_call:
+    inputs:
+      sheet_csv_url:
+        description: "Published CSV URL of the Sheet (File > Share > Publish to web > CSV)"
+        required: true
+        type: string
+      output_path:
+        description: "Path to write in the caller repo, relative to its root"
+        required: false
+        type: string
+        default: "content.json"
+      commit_message:
+        description: "Commit message for the sync commit"
+        required: false
+        type: string
+        default: "Sync content from Google Sheet"
+      node_version:
+        description: "Node.js version for the sync run"
+        required: false
+        type: string
+        default: "24"
+
+permissions:
+  contents: write
+
+# Two sync runs racing would conflict on push; serialize them.
+concurrency:
+  group: sheets-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync Sheet to content.json
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Sync Sheet to content.json
+        uses: $/sheets-sync
+        with:
+          sheet_csv_url: ${{ inputs.sheet_csv_url }}
+          output_path: ${{ inputs.output_path }}
+          node_version: ${{ inputs.node_version }}
+      - name: Commit if changed
+        shell: bash
+        run: |
+          if git diff --quiet -- "${{ inputs.output_path }}"; then
+            echo "No content changes — nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "${{ inputs.output_path }}"
+          git commit -m "${{ inputs.commit_message }}"
+          git push

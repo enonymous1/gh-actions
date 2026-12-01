@@ -1,0 +1,28 @@
+name: "Sync a Google Sheet to content.json"
+description: "Fetch a published Google Sheet CSV and write content.json (key,text,image,alt), so non-technical editors update the site from the Sheet. Commits only when the file changes."
+inputs:
+  sheet_csv_url:
+    description: "Published CSV URL of the Sheet (File > Share > Publish to web > CSV), e.g. https://docs.google.com/spreadsheets/d/e/.../pub?gid=0&single=true&output=csv"
+    required: true
+  output_path:
+    description: "Path to write in the caller repo, relative to its root"
+    required: false
+    default: "content.json"
+  node_version:
+    description: "Node.js version for the sync run"
+    required: false
+    default: "24"
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node_version }}
+        package-manager-cache: false
+    - name: Sync Sheet to content.json
+      shell: bash
+      env:
+        SHEET_CSV_URL: ${{ inputs.sheet_csv_url }}
+        SYNC_OUTPUT: ${{ inputs.output_path }}
+      run: node "${{ github.action_path }}/sync.mjs"

@@ -126,6 +126,15 @@ There is deliberately no composite action for Pages: a composite action runs ins
 
 `site/` is a one-page static site for the repo — what each workflow does, copy-paste callers, and a demo gallery of screenshots shot by the workflow itself. It deploys through its own `pages-deploy.yml` (`.github/workflows/pages.yml`, runtime `static`, artifact `site/`), so the site is proof the workflow works. Live at `https://enonymous1.github.io/gh-actions/` once Pages is set to GitHub Actions.
 
+## Sheets sync
+
+Keeps a site's `content.json` fallback fresh from the Google Sheet non-technical editors use. The site reads the published Sheet CSV live at runtime and falls back to `content.json` beside the page — this workflow is the build-time half that keeps the fallback from going stale.
+
+- **Reusable workflow `sheets-sync.yml`** (plus composite action `sheets-sync/action.yml` for use inside your own job). Inputs: `sheet_csv_url` (required, the published CSV URL), `output_path` (`content.json`), `commit_message`, `node_version` (24).
+- **Contract:** CSV header `key,text,image,alt`; JSON shape `{ "key": { "text", "image", "alt" } }` with empty fields omitted, key order = row order, 2-space indent. The CSV parser is the site's own, ported verbatim — the same input means the same thing in the browser and in the sync. A duplicate key fails the run rather than silently letting "last one wins" decide.
+- **Commit only on change**, and **never trigger on push**: the caller workflow runs on `schedule` and/or `workflow_dispatch` only, or the sync would re-run on its own commit. The commit does trigger the caller's Pages deploy — that's how the fresh content goes live.
+- **Permissions:** the sync job commits and pushes, so it requests `contents: write` — the calling job must grant it (same rule as pages-deploy). Copy-paste caller in `docs/sheets-sync-caller-example.yml`.
+
 ## Project structure
 
 ```
@@ -168,8 +177,8 @@ node screenshot/capture.mjs --url https://enonymous1.github.io/vcard-workbench/ 
 ## Deployment (releasing a new version)
 
 1. Push to `main` — CI must be green (tests + both end-to-end shoots of example.com + the Pages build-only run).
-2. Tag the release: `git tag v0.3.0 && git push origin v0.3.0`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
-3. Callers pin `@v1` and get the new version; callers pinning `@v0.3.0` stay frozen.
+2. Tag the release: `git tag v0.4.0 && git push origin v0.4.0`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
+3. Callers pin `@v1` and get the new version; callers pinning `@v0.4.0` stay frozen.
 
 Follow-ups to a delivered commit always go in a new commit on top — never amend or rebase after the zip / push has been delivered.
 

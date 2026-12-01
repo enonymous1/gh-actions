@@ -1,0 +1,29 @@
+# Copy-paste caller for the Sheets sync workflow.
+#
+# File: .github/workflows/sheets-sync.yml in the content repo
+# (e.g. whenwhere-biz-main-site). Replace sheet_csv_url with the Sheet's
+# published CSV URL (File > Share > Publish to web > CSV) and output_path
+# with where the site reads its fallback JSON from (usually content.json
+# beside the page).
+#
+# Trigger on schedule and/or workflow_dispatch ONLY — never on push.
+# The sync commits content.json, and a push-triggered caller would
+# re-run itself on its own commit. The commit DOES trigger the repo's
+# Pages deploy, which is how the fresh content goes live.
+#
+# name: Sync Sheet to content.json
+# on:
+#   schedule:
+#     - cron: "0 * * * *"   # hourly; adjust to how often the Sheet changes
+#   workflow_dispatch:
+# jobs:
+#   sync:
+#     # REQUIRED: a reusable workflow's jobs can only use the permissions
+#     # the CALLING job grants. The sync job commits and pushes, so the
+#     # calling job must grant contents: write.
+#     permissions:
+#       contents: write
+#     uses: enonymous1/gh-actions/.github/workflows/sheets-sync.yml@v1
+#     with:
+#       sheet_csv_url: https://docs.google.com/spreadsheets/d/e/2PACX-.../pub?gid=0&single=true&output=csv
+#       output_path: content.json
